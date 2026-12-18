@@ -41,9 +41,12 @@ tr.o{cursor:pointer}tr.o:hover{background:#fafafa}.tw{overflow:auto;border:1px s
  <p id="empty" class="hide" style="padding:20px;color:var(--mut)">No orders match.</p>
 </section>
 <section id="t-stats" class="hide"><div class="stats" id="st"></div><div class="card"><h3>Orders per day (last 14 days)</h3><div id="chart" style="display:flex;align-items:flex-end;gap:6px;height:140px;margin-top:12px"></div></div><div class="card"><h3>By governorate</h3><div id="gov" style="margin-top:8px"></div></div></section>
-<section id="t-products" class="hide"><div class="card"><h3>Mepapple (30 capsules)</h3>
+<section id="t-products" class="hide"><div class="card"><h3>Mepapple — 125 EGP</h3>
  <div class="kv"><span>Name</span><input id="pn"><span>Price (EGP)</span><input id="pp" type="number" min="0"><span>Stock</span><input id="ps" type="number" min="0"><span>Active</span><select id="pa"><option value="true">Yes</option><option value="false">No</option></select></div>
- <button class="btn" id="psave">Save</button> <span id="pmsg" style="margin-left:10px;color:var(--ok)"></span></div></section>
+ <button class="btn" id="psave">Save</button> <span id="pmsg" style="margin-left:10px;color:var(--ok)"></span></div>
+<div class="card"><h3>Mepatendo — 330 EGP</h3>
+ <div class="kv"><span>Name</span><input id="pn2"><span>Price (EGP)</span><input id="pp2" type="number" min="0"><span>Stock</span><input id="ps2" type="number" min="0"><span>Active</span><select id="pa2"><option value="true">Yes</option><option value="false">No</option></select></div>
+ <button class="btn" id="psave2">Save Mepatendo</button> <span id="pmsg2" style="margin-left:10px;color:var(--ok)"></span></div></section>
 </main></div>
 <div class="modal" id="md"><div class="mbox" id="mb"></div></div>
 <script type="module">
@@ -62,7 +65,7 @@ onAuthStateChanged(auth,u=>{
   if(!u){$('#app').classList.add('hide');$('#login').classList.remove('hide');unsub&&unsub();return}
   $('#login').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=u.email;
   unsub=onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc')),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan=7>Access denied for this account.</td></tr>'});
-  loadProduct();
+  loadProduct();loadProduct2();
 });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['orders','stats','products'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==b.dataset.t))});
 ['q','fs','fg','fd','ft'].forEach(i=>$('#'+i).addEventListener('input',render));
@@ -88,7 +91,7 @@ function render(){
   $('#gov').innerHTML=Object.entries(gm).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||'<span style="color:var(--mut)">No data</span>';
 }
 function open(id){const o=orders.find(x=>x.id===id);if(!o)return;
-  $('#mb').innerHTML=`<h3>Order ${esc(id.slice(0,8))}</h3><div class="kv"><span>Date</span><div>${fmt(dt(o))}</div><span>Customer</span><div>${esc(o.name)}</div><span>Phone</span><div dir="ltr"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div><span>Governorate</span><div>${esc(o.governorate)}</div><span>Address</span><div>${esc(o.address)}</div><span>Items</span><div>${o.qty} x ${money(o.unitPrice)}</div><span>Total</span><div><b>${money(o.total)}</b> (cash on delivery)</div><span>Status</span><div><select id="ms">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><span>Note</span><div><textarea id="mn" rows="2" style="width:100%">${esc(o.adminNote||'')}</textarea></div></div><button class="btn" id="msv">Save</button> <button class="btn ghost" id="mcl">Close</button> <span id="mm"></span>`;
+  $('#mb').innerHTML=`<h3>Order ${esc(id.slice(0,8))}</h3><div class="kv"><span>Date</span><div>${fmt(dt(o))}</div><span>Customer</span><div>${esc(o.name)}</div><span>Phone</span><div dir="ltr"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div><span>Governorate</span><div>${esc(o.governorate)}</div><span>Address</span><div>${esc(o.address)}</div><span>Items</span><div>${esc(o.product||'Mepapple')} ${o.qty} x ${money(o.unitPrice)}</div><span>Total</span><div><b>${money(o.total)}</b> (cash on delivery)</div><span>Status</span><div><select id="ms">${ST.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select></div><span>Note</span><div><textarea id="mn" rows="2" style="width:100%">${esc(o.adminNote||'')}</textarea></div></div><button class="btn" id="msv">Save</button> <button class="btn ghost" id="mcl">Close</button> <span id="mm"></span>`;
   $('#md').classList.add('open');$('#mcl').onclick=()=>$('#md').classList.remove('open');
   $('#msv').onclick=async()=>{try{const prev=o.status,nw=$('#ms').value;await updateDoc(doc(db,'orders',id),{status:nw,adminNote:$('#mn').value.slice(0,500)});
     if(nw!==prev&&prev!=='cancelled'&&nw==='cancelled'||(prev==='cancelled'&&nw!=='cancelled')){/* stock adjusts manually in Product tab */}
@@ -98,6 +101,8 @@ $('#csv').onclick=()=>{const f=filtered(),h=['id','date','name','phone','governo
   const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
   const rows=[h.join(',')].concat(f.map(o=>[o.id,dt(o).toISOString(),o.name,o.phone,o.governorate,o.address,o.qty,o.unitPrice,o.total,o.status,o.adminNote].map(q).join(',')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv'}));a.download='mepapple-orders.csv';a.click()};
-async function loadProduct(){const s=await getDoc(doc(db,'products','mepapple'));const p=s.exists()?s.data():{name:'Mepapple',price:140,stock:0,active:true};$('#pn').value=p.name;$('#pp').value=p.price;$('#ps').value=p.stock;$('#pa').value=String(p.active!==false)}
+async function loadProduct(){const s=await getDoc(doc(db,'products','mepapple'));const p=s.exists()?s.data():{name:'Mepapple',price:125,stock:0,active:true};$('#pn').value=p.name;$('#pp').value=p.price;$('#ps').value=p.stock;$('#pa').value=String(p.active!==false)}
 $('#psave').onclick=async()=>{try{await setDoc(doc(db,'products','mepapple'),{name:$('#pn').value,price:+$('#pp').value,stock:+$('#ps').value,active:$('#pa').value==='true',updatedAt:serverTimestamp()});$('#pmsg').textContent='Saved'}catch(e){$('#pmsg').textContent='Could not save'}};
+async function loadProduct2(){const s=await getDoc(doc(db,'products','mepatendo'));const p=s.exists()?s.data():{name:'Mepatendo',price:330,stock:0,active:true};$('#pn2').value=p.name;$('#pp2').value=p.price;$('#ps2').value=p.stock;$('#pa2').value=String(p.active!==false)}
+$('#psave2').onclick=async()=>{try{await setDoc(doc(db,'products','mepatendo'),{name:$('#pn2').value,price:+$('#pp2').value,stock:+$('#ps2').value,active:$('#pa2').value==='true',updatedAt:serverTimestamp()});$('#pmsg2').textContent='Saved'}catch(e){$('#pmsg2').textContent='Could not save'}};
 </script></body></html>
