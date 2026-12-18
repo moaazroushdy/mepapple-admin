@@ -32,15 +32,16 @@ tr.o{cursor:pointer}tr.o:hover{background:#fafafa}.tw{overflow:auto;border:1px s
 <div id="login"><div class="card"><h2>Mepapple admin</h2><form id="lf"><label>Email<input id="em" type="email" autocomplete="username" required></label><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><p class="err" id="le"></p><button class="btn" style="width:100%">Sign in</button></form></div></div>
 <div id="app" class="hide">
 <div class="top"><b>Mepapple Admin</b><span class="sp"></span><span id="who"></span><button id="out">Sign out</button></div>
-<nav class="tabs"><button data-t="orders" class="on">Orders</button><button data-t="stats">Stats</button><button data-t="products">Product & stock</button></nav>
+<nav class="tabs"><button data-t="orders" class="on">Orders</button><button data-t="stats">Stats</button><button data-t="products">Product & stock</button><button data-t="returns">Returns</button></nav>
 <main>
 <section id="t-orders">
  <div class="stats" id="mini"></div>
  <div class="bar"><input id="q" placeholder="Search name, phone, address, order id" style="flex:1;min-width:200px"><select id="fs"><option value="">All statuses</option><option>new</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>cancelled</option></select><select id="fg"><option value="">All governorates</option></select><input id="fd" type="date"><input id="ft" type="date"><button class="btn ghost" id="csv">Export CSV</button></div>
- <div class="tw"><table><thead><tr><th>Date</th><th>Customer</th><th>Phone</th><th>Gov.</th><th>Qty</th><th>Total</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>
+ <div class="tw"><table><thead><tr><th>Date</th><th>Customer</th><th>Phone</th><th>Gov.</th><th>Type</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>
  <p id="empty" class="hide" style="padding:20px;color:var(--mut)">No orders match.</p>
 </section>
 <section id="t-stats" class="hide"><div class="stats" id="st"></div><div class="card"><h3>Orders per day (last 14 days)</h3><div id="chart" style="display:flex;align-items:flex-end;gap:6px;height:140px;margin-top:12px"></div></div><div class="card"><h3>By governorate</h3><div id="gov" style="margin-top:8px"></div></div></section>
+<section id="t-returns" class="hide"><div class="stats" id="rmini"></div><div class="tw"><table><thead><tr><th>Date</th><th>Customer</th><th>Phone</th><th>Order</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody id="rtb"></tbody></table></div></section>
 <section id="t-products" class="hide"><div class="card"><h3>Mepapple — 125 EGP</h3>
  <div class="kv"><span>Name</span><input id="pn"><span>Price (EGP)</span><input id="pp" type="number" min="0"><span>Stock</span><input id="ps" type="number" min="0"><span>Active</span><select id="pa"><option value="true">Yes</option><option value="false">No</option></select></div>
  <button class="btn" id="psave">Save</button> <span id="pmsg" style="margin-left:10px;color:var(--ok)"></span></div>
@@ -55,7 +56,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {getFirestore,collection,query,orderBy,onSnapshot,doc,updateDoc,setDoc,getDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-const $=s=>document.querySelector(s);let orders=[],unsub=null;const ST=['new','confirmed','shipped','delivered','cancelled'];
+const $=s=>document.querySelector(s);let orders=[],returns=[],unsub=null,unsubR=null;const ST=['new','confirmed','shipped','delivered','return_requested','returned','refunded','cancelled'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt=o=>o.createdAt?.toDate?o.createdAt.toDate():new Date(0);
 const fmt=d=>d.getTime()?d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
@@ -64,10 +65,10 @@ $('#out').onclick=()=>signOut(auth);
 onAuthStateChanged(auth,u=>{
   if(!u){$('#app').classList.add('hide');$('#login').classList.remove('hide');unsub&&unsub();return}
   $('#login').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=u.email;
-  unsub=onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc')),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan=7>Access denied for this account.</td></tr>'});
+  unsubR=onSnapshot(query(collection(db,'returns'),orderBy('createdAt','desc')),s=>{returns=s.docs.map(d=>({id:d.id,...d.data()}));renderReturns()},()=>{});unsub=onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc')),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan=9>Access denied for this account.</td></tr>'});
   loadProduct();loadProduct2();
 });
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['orders','stats','products'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==b.dataset.t))});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['orders','stats','products','returns'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==b.dataset.t))});
 ['q','fs','fg','fd','ft'].forEach(i=>$('#'+i).addEventListener('input',render));
 function filtered(){const q=$('#q').value.trim().toLowerCase(),fs=$('#fs').value,fg=$('#fg').value,a=$('#fd').value?new Date($('#fd').value+'T00:00:00'):null,b=$('#ft').value?new Date($('#ft').value+'T23:59:59'):null;
   return orders.filter(o=>(!fs||o.status===fs)&&(!fg||o.governorate===fg)&&(!a||dt(o)>=a)&&(!b||dt(o)<=b)&&(!q||[o.name,o.phone,o.address,o.governorate,o.id].join(' ').toLowerCase().includes(q)))}
@@ -76,7 +77,7 @@ function render(){
   const f=filtered(),live=orders.filter(o=>o.status!=='cancelled');
   const g=[...new Set(orders.map(o=>o.governorate).filter(Boolean))].sort(),cur=$('#fg').value;
   $('#fg').innerHTML='<option value="">All governorates</option>'+g.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
-  $('#tb').innerHTML=f.map(o=>`<tr class="o" data-id="${o.id}"><td>${fmt(dt(o))}</td><td>${esc(o.name)}</td><td dir="ltr">${esc(o.phone)}</td><td>${esc(o.governorate)}</td><td>${o.qty}</td><td>${money(o.total)}</td><td><span class="pill s-${o.status}">${o.status}</span></td></tr>`).join('');
+  $('#tb').innerHTML=f.map(o=>`<tr class="o" data-id="${o.id}"><td>${fmt(dt(o))}</td><td>${esc(o.name)}${o.businessName?'<br><small>'+esc(o.businessName)+'</small>':''}</td><td dir="ltr">${esc(o.phone)}</td><td>${esc(o.governorate)}</td><td>${esc(o.customerType||'retail')}</td><td>${esc(o.product||'Mepapple')}</td><td>${o.qty}</td><td>${money(o.total)}</td><td><span class="pill s-${o.status}">${o.status}</span></td></tr>`).join('');
   $('#empty').classList.toggle('hide',f.length>0);
   document.querySelectorAll('tr.o').forEach(r=>r.onclick=()=>open(r.dataset.id));
   const cnt=s=>orders.filter(o=>o.status===s).length;
@@ -105,4 +106,8 @@ async function loadProduct(){const s=await getDoc(doc(db,'products','mepapple'))
 $('#psave').onclick=async()=>{try{await setDoc(doc(db,'products','mepapple'),{name:$('#pn').value,price:+$('#pp').value,stock:+$('#ps').value,active:$('#pa').value==='true',updatedAt:serverTimestamp()});$('#pmsg').textContent='Saved'}catch(e){$('#pmsg').textContent='Could not save'}};
 async function loadProduct2(){const s=await getDoc(doc(db,'products','mepatendo'));const p=s.exists()?s.data():{name:'Mepatendo',price:330,stock:0,active:true};$('#pn2').value=p.name;$('#pp2').value=p.price;$('#ps2').value=p.stock;$('#pa2').value=String(p.active!==false)}
 $('#psave2').onclick=async()=>{try{await setDoc(doc(db,'products','mepatendo'),{name:$('#pn2').value,price:+$('#pp2').value,stock:+$('#ps2').value,active:$('#pa2').value==='true',updatedAt:serverTimestamp()});$('#pmsg2').textContent='Saved'}catch(e){$('#pmsg2').textContent='Could not save'}};
+
+function renderReturns(){const tb=$('#rtb');if(!tb)return;tb.innerHTML=returns.map(r=>`<tr><td>${fmt(dt(r))}</td><td>${esc(r.name)}</td><td dir="ltr">${esc(r.phone)}</td><td>${esc(r.orderId||'-')}</td><td>${esc(r.reason)}<br><small>${esc(r.details||'')}</small></td><td><span class="pill">${esc(r.status)}</span></td><td><select data-ret="${r.id}">${['requested','approved','collected','refunded','rejected'].map(x=>`<option${x===r.status?' selected':''}>${x}</option>`).join('')}</select></td></tr>`).join('');
+$('#rmini').innerHTML=[['Return requests',returns.length],['Requested',returns.filter(r=>r.status==='requested').length],['Refunded',returns.filter(r=>r.status==='refunded').length]].map(x=>`<div class="stat"><small>${x[0]}</small><div>${x[1]}</div></div>`).join('');
+tb.querySelectorAll('[data-ret]').forEach(sel=>sel.onchange=()=>updateDoc(doc(db,'returns',sel.dataset.ret),{status:sel.value}));}
 </script></body></html>
