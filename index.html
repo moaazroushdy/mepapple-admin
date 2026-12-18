@@ -36,7 +36,7 @@ tr.o{cursor:pointer}tr.o:hover{background:#fafafa}.tw{overflow:auto;border:1px s
 <main>
 <section id="t-orders">
  <div class="stats" id="mini"></div>
- <div class="bar"><input id="q" placeholder="Search name, phone, address, order id" style="flex:1;min-width:200px"><select id="fs"><option value="">All statuses</option><option>new</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>cancelled</option></select><select id="fg"><option value="">All governorates</option></select><input id="fd" type="date"><input id="ft" type="date"><button class="btn ghost" id="csv">Export CSV</button></div>
+ <div class="bar"><input id="q" placeholder="Search name, phone, address, order id" style="flex:1;min-width:200px"><select id="fs"><option value="">All statuses</option><option>new</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>return_requested</option><option>returned</option><option>refunded</option><option>cancelled</option></select><select id="fg"><option value="">All governorates</option></select><input id="fd" type="date"><input id="ft" type="date"><button class="btn ghost" id="csv">Export CSV</button></div>
  <div class="tw"><table><thead><tr><th>Date</th><th>Customer</th><th>Phone</th><th>Gov.</th><th>Type</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>
  <p id="empty" class="hide" style="padding:20px;color:var(--mut)">No orders match.</p>
 </section>
@@ -65,7 +65,7 @@ $('#out').onclick=()=>signOut(auth);
 onAuthStateChanged(auth,u=>{
   if(!u){$('#app').classList.add('hide');$('#login').classList.remove('hide');unsub&&unsub();return}
   $('#login').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=u.email;
-  unsubR=onSnapshot(query(collection(db,'returns'),orderBy('createdAt','desc')),s=>{returns=s.docs.map(d=>({id:d.id,...d.data()}));renderReturns()},()=>{});unsub=onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc')),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan=9>Access denied for this account.</td></tr>'});
+  unsubR=onSnapshot(query(collection(db,'returns'),orderBy('createdAt','desc')),s=>{returns=s.docs.map(d=>({id:d.id,...d.data()}));renderReturns()},e=>{$('#rtb').innerHTML='<tr><td colspan=7>Access denied for this account.</td></tr>'});unsub=onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc')),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>{$('#tb').innerHTML='<tr><td colspan=9>Access denied for this account.</td></tr>'});
   loadProduct();loadProduct2();
 });
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['orders','stats','products','returns'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==b.dataset.t))});
